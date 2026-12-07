@@ -1,11 +1,11 @@
 from django.db.models.signals import post_save
 from django.dispatch import receiver
-from .tasks import send_mails_to_user
-from .models import User
+
+from .models import StudentProfile, User
 
 
 @receiver(post_save, sender=User)
-def send_signup_email_on_signup(sender, instance, created, **kwargs):
-    if created:
-        print("Sending mail")
-        send_mails_to_user.delay(instance.id)
+def ensure_student_profile(sender, instance, created, **kwargs):
+    """Every student always has a profile row."""
+    if instance.role == User.Role.STUDENT:
+        StudentProfile.objects.get_or_create(user=instance)

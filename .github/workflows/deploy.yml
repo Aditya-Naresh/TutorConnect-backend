@@ -6,19 +6,29 @@ on:
       - main
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      SECRET_KEY: ci-only-secret-key
+      USE_REDIS: "False"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python manage.py makemigrations --check --dry-run
+      - run: python manage.py test tests
+
   deploy:
+    needs: test
     runs-on: ubuntu-latest
 
     steps:
       # Checkout code
       - name: Checkout Code
         uses: actions/checkout@v4
-
-      # Set up Python
-      - name: Set up Python
-        uses: actions/setup-python@v4
-        with:
-          python-version: '3.11'
 
       # Create .env File from Secrets
       - name: Create .env File from Secrets
@@ -34,10 +44,13 @@ jobs:
           echo "DB_NAME=${{ secrets.DB_NAME }}" >> .env
           echo "DB_PASSWORD=${{ secrets.DB_PASSWORD }}" >> .env
           echo "DB_USER=${{ secrets.DB_USER }}" >> .env
+          echo "REDIS_HOST=redis" >> .env
           echo "DEBUG=${{ secrets.DEBUG }}" >> .env
-          echo "PUBLIC_KEY=${{ secrets.PUBLIC_KEY }}" >> .env
-          echo "RAZORPAY_SECRET_KEY=${{ secrets.RAZORPAY_SECRET_KEY }}" >> .env
-          echo "GOOGLE_AUTH_PASSWORD=${{ secrets.GOOGLE_AUTH_PASSWORD }}" >> .env
+          echo "ALLOWED_HOSTS=${{ secrets.ALLOWED_HOSTS }}" >> .env
+          echo "CORS_ALLOWED_ORIGINS=${{ secrets.FRONTEND }}" >> .env
+          echo "CSRF_TRUSTED_ORIGINS=${{ secrets.CSRF_TRUSTED_ORIGINS }}" >> .env
+          echo "DEFAULT_FROM_EMAIL=${{ secrets.EMAIL_HOST_USER }}" >> .env
+          echo "NUM_PROXIES=1" >> .env
           echo "FRONTEND=${{ secrets.FRONTEND }}" >> .env
           echo "AZURE_KEY=${{ secrets.AZURE_KEY }}" >> .env
           echo "AZURE_CONNECTION_STRING=${{ secrets.AZURE_CONNECTION_STRING }}" >> .env
@@ -52,9 +65,9 @@ jobs:
       # Build and Push Docker Images
       - name: Build and Push Docker Images
         run: |
-          docker build -t ${{ secrets.DOCKER_USERNAME }}/tutorconnect-backend-web:latest --build-arg SERVICE=web .
+          docker build -t ${{ secrets.DOCKER_USERNAME }}/tutorconnect-backend-web:latest .
           docker push ${{ secrets.DOCKER_USERNAME }}/tutorconnect-backend-web:latest
-          docker build -t ${{ secrets.DOCKER_USERNAME }}/tutorconnect-backend-celery:latest --build-arg SERVICE=celery .
+          docker build -t ${{ secrets.DOCKER_USERNAME }}/tutorconnect-backend-celery:latest .
           docker push ${{ secrets.DOCKER_USERNAME }}/tutorconnect-backend-celery:latest
 
       # Deploy to Azure VM using Docker Run
@@ -96,7 +109,7 @@ jobs:
 
             # Start Redis container
             echo "Starting Redis container..."
-            docker run -d --name redis --network tutorconnect-network -p 6379:6379 redis:alpine
+            docker run -d --name redis --network tutorconnect-network -p 6379:6379 redis:8-alpine
 
             # Start Django container
             echo "Starting Django container..."

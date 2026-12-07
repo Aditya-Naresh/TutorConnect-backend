@@ -1,23 +1,19 @@
 import os
-import django
+
+from django.core.asgi import get_asgi_application
 
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "tutorconnect.settings")
-django.setup()
-from channels.routing import ProtocolTypeRouter, URLRouter
-from django.core.asgi import get_asgi_application
-from .routing import websocket_urlpatterns
-from .middlewares import JWTAuthMiddlewareStack
+django_asgi_app = get_asgi_application()  # must run before importing consumers
 
-django_asgi_app = get_asgi_application()
+from channels.routing import ProtocolTypeRouter, URLRouter  # noqa: E402
+from channels.security.websocket import AllowedHostsOriginValidator  # noqa: E402
 
+from .middlewares import JWTAuthMiddlewareStack  # noqa: E402
+from .routing import websocket_urlpatterns  # noqa: E402
 
 application = ProtocolTypeRouter(
     {
         "http": django_asgi_app,
-        "websocket": JWTAuthMiddlewareStack(
-            URLRouter(
-                websocket_urlpatterns,
-            )
-        ),
+        "websocket": AllowedHostsOriginValidator(JWTAuthMiddlewareStack(URLRouter(websocket_urlpatterns))),
     }
 )
