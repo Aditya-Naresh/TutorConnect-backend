@@ -1,23 +1,81 @@
-name: Tests
+name: CI
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.14"
+  SECRET_KEY: ci-only-not-a-real-secret-key-placeholder-for-ci-tests-only
+  USE_REDIS: "False"
+
 jobs:
-  test:
+  lint:
+    name: Lint
     runs-on: ubuntu-latest
-    env:
-      SECRET_KEY: ci-only-secret-key
-      USE_REDIS: "False"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.14'
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install ruff
+      - name: Lint (ruff, blocking)
+        run: ruff check .
+      - name: Formatting (ruff format, advisory)
+        continue-on-error: true
+        run: ruff format --check .
+
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
       - run: pip install -r requirements.txt
       - run: python manage.py makemigrations --check --dry-run
       - run: python manage.py test tests
+
+  security:
+    name: Security
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # full history so the secret scan covers old commits too
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+
+      - name: Static analysis (bandit, medium severity and above, blocking)
+        run: |
+          pip install bandit
+          bandit -r . -ll -x ./tests,./venv,./.venv,./.git
+
+      - name: Dependency vulnerabilities (pip-audit, blocking)
+        run: |
+          pip install pip-audit
+          pip-audit -r requirements.txt
+
+      - name: Django deployment checks (advisory)
+        continue-on-error: true
+        run: |
+          pip install -r requirements.txt
+          python manage.py check --deploy
+
+      - name: Secret scan (gitleaks, advisory)
+        continue-on-error: true
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
