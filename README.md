@@ -142,4 +142,4 @@ All settings come from environment variables; see [.env.example](.env.example). 
 USE_REDIS=False .venv/bin/python manage.py test tests
 ```
 
-CI (`.github/workflows/deploy.yml`) runs the suite on Python 3.14 before deploying.
+CI (`.github/workflows/ci.yml`) runs the suite on Python 3.14. Render deploys from `main` using `./build.sh`.
