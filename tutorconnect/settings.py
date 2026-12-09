@@ -90,7 +90,19 @@ if USE_REDIS:
     CHANNEL_LAYERS = {
         "default": {
             "BACKEND": "channels_redis.core.RedisChannelLayer",
-            "CONFIG": {"hosts": [{"address": REDIS_URL}]},
+            "CONFIG": {
+                # socket_timeout must exceed channels_redis brpop_timeout (5s),
+                # otherwise idle consumers raise redis TimeoutError (seen on Upstash).
+                "hosts": [
+                    {
+                        "address": REDIS_URL,
+                        "socket_timeout": 30,
+                        "socket_connect_timeout": 10,
+                        "health_check_interval": 20,
+                        "retry_on_timeout": True,
+                    }
+                ]
+            },
         }
     }
 else:
