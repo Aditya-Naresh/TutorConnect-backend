@@ -1,7 +1,7 @@
 # Direct dependencies only (Python 3.14); pip resolves the transitive ones.
 Django>=6.1.4,<6.2
 django-ninja>=1.8,<2
-pydantic[email]>=2.14,<3
+pydantic[email]>=2.14.4,<3
 PyJWT>=2.10,<3
 django-cors-headers>=4.9,<5
 django-environ>=0.14,<1
