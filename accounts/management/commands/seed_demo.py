@@ -1,3 +1,4 @@
+import os
 from datetime import timedelta
 from decimal import Decimal
 
@@ -11,7 +12,7 @@ from accounts.models import Subject, TutorAssignment, User
 from fees.models import FeeDueDateChange, FeeRecord
 from timeslots.models import TimeSlots
 
-DEMO_PASSWORD = "Demo@12345"
+DEMO_PASSWORD = os.environ.get("DEMO_PASSWORD", "Demo@12345")
 USERS = [
     ("admin@demo.tutorconnect.app", "Asha", "Admin", User.Role.ADMIN),
     ("sales@demo.tutorconnect.app", "Sanjay", "Sales", User.Role.SALES),
