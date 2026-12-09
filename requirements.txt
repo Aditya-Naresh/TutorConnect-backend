@@ -13,4 +13,4 @@ channels-redis>=4.3,<5
 daphne>=4.2.3,<5
 celery[redis]>=5.7,<6
 pillow>=13,<14
-psycopg[binary]>=3.2,<4
+psycopg[binary]>=3.3.9,<4
