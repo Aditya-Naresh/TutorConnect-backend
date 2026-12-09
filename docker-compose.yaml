@@ -1,37 +1,72 @@
-version: '3.8'
+# Local development stack: Django (daphne) + Celery + Redis + PostgreSQL.
+# Usage: cp .env.example .env && docker compose up --build
+
+x-backend: &backend
+  build: .
+  env_file:
+    - path: .env
+      required: false
+  environment:
+    DJANGO_SETTINGS_MODULE: tutorconnect.settings
+    REDIS_HOST: redis
+    DB_HOST: db
+    DB_PORT: "5432"
+    DB_NAME: ${DB_NAME:-tutorconnect}
+    DB_USER: ${DB_USER:-tutorconnect}
+    DB_PASSWORD: ${DB_PASSWORD:-tutorconnect}
+    SECRET_KEY: ${SECRET_KEY:-local-dev-insecure-secret-key}
+    DEBUG: ${DEBUG:-True}
+    USE_REDIS: "True"
+    FRONTEND: ${FRONTEND:-http://localhost:5173}
+    CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173}
+  volumes:
+    - .:/app
+  depends_on:
+    db:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
 
 services:
   web:
-    build: .
-    command: daphne -b 0.0.0.0 -p 8000 tutorconnect.asgi:application
-    volumes:
-      - .:/app
+    <<: *backend
+    container_name: tutorconnect-backend-web
+    command: >
+      sh -c "python manage.py migrate --noinput &&
+             daphne -b 0.0.0.0 -p 8000 tutorconnect.asgi:application"
     ports:
       - "8000:8000"
-    environment:
-      - DEBUG=True
-      - DJANGO_SETTINGS_MODULE=tutorconnect.settings
-      - CELERY_BROKER_URL=redis://redis:6379/0
-      - CELERY_RESULT_BACKEND=redis://redis:6379/0
-  # Add DB Details when the Backend is down.
-    depends_on:
-      - redis
-
-  redis:
-    image: redis:latest
-    ports:
-      - "6379:6379"
 
   celery:
-    build: .
+    <<: *backend
+    container_name: tutorconnect-backend-celery
     command: celery -A tutorconnect worker --loglevel=info
-    volumes:
-      - .:/app
-    depends_on:
-      - redis
-    environment:
-      - DJANGO_SETTINGS_MODULE=tutorconnect.settings
-      - CELERY_BROKER_URL=redis://redis:6379/0
-      - CELERY_RESULT_BACKEND=redis://redis:6379/0
 
- 
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: ${DB_NAME:-tutorconnect}
+      POSTGRES_USER: ${DB_USER:-tutorconnect}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-tutorconnect}
+    ports:
+      - "${DB_HOST_PORT:-5433}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:8-alpine
+    ports:
+      - "${REDIS_HOST_PORT:-6380}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres_data:

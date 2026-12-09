@@ -4,11 +4,44 @@
 *.pyc
 __pycache__/
 db.sqlite3
+*.sqlite3
+*.sqlite3-journal
 
-# Virtual Environment
+# Virtual environments
 .venv/
+.venv*/
 venv/
+venv*/
+env/
+ENV/
+.virtualenv/
+virtualenv/
+pyvenv.cfg
 
+
+# Local runtime artifacts
+staticfiles/
+dump.rdb
+celerybeat-schedule
+
+# Environment files (keep only the template)
 .env
-# Passwords
-tutorconnect/.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+
+# Uploaded / sample files (user uploads, demo data, backups)
+media/
+samples/
+sample_data/
+*.sample
+*.bak
+
+# Tooling caches
+.ruff_cache/
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+.claude/settings.local.json

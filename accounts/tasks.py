@@ -1,26 +1,25 @@
-from celery import shared_task
-from .utils import send_verification_email
 import logging
 
-# Set up logger
+from celery import shared_task
+
+from .utils import send_invite_email, send_password_reset_email
+
 logger = logging.getLogger(__name__)
 
 
 @shared_task(bind=True, max_retries=3, default_retry_delay=60)
-def send_mails_to_user(self, user_id):
-    """
-    Celery task to send a verification email to a user.
-    This task will retry up to 3 times with a 60-second delay if it fails.
-    """
-    logger.info("Task Started for user_id: %s", user_id)
+def send_invite_email_task(self, user_id):
     try:
-        send_verification_email(user_id)
-        logger.info("Email sent successfully to user_id: %s", user_id)
-        return f"Email sent to user {user_id} successfully."
+        send_invite_email(user_id)
+    except Exception as exc:
+        logger.error("Invite email to user %s failed: %s", user_id, exc)
+        raise self.retry(exc=exc)
 
-    except Exception as e:
-        # Log any errors that occur during the email sending process
-        logger.error("Error sending email to user_id: %s, Error: %s", user_id, e)
 
-        # Retry the task if an error occurs
-        raise self.retry(exc=e)
+@shared_task(bind=True, max_retries=3, default_retry_delay=60)
+def send_password_reset_task(self, user_id):
+    try:
+        send_password_reset_email(user_id)
+    except Exception as exc:
+        logger.error("Reset email to user %s failed: %s", user_id, exc)
+        raise self.retry(exc=exc)

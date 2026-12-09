@@ -1,40 +1,29 @@
-from celery import shared_task
-from .models import Notification
-from channels.layers import get_channel_layer
-from asgiref.sync import async_to_sync
-from .serializers import NotificationSerializer
-from .utils import get_unread_notifications
-from django.contrib.auth import get_user_model
+import logging
 
-User = get_user_model()
+from asgiref.sync import async_to_sync
+from celery import shared_task
+from channels.layers import get_channel_layer
+
+from .models import Notification
+from .schemas import serialize
+
+logger = logging.getLogger(__name__)
 
 
 @shared_task
 def send_notification_task(notification_id, user_id):
-    channel_layer = get_channel_layer()
+    notification = Notification.objects.filter(id=notification_id).first()
+    if not notification:
+        return
     try:
-        notification = Notification.objects.get(id=notification_id)
-        user = User.objects.get(id=user_id)
-
-        serializer = NotificationSerializer(notification)
-        notification_data = serializer.data
-        group_name = f"notifications_{user.id}"
-
+        channel_layer = get_channel_layer()
         async_to_sync(channel_layer.group_send)(
-            group_name,
+            f"notifications_{user_id}",
             {
                 "type": "notification_message",
-                "message": notification_data,
+                "message": serialize(notification),
+                "unread_count": Notification.objects.filter(user_id=user_id, is_read=False).count(),
             },
         )
-
-        unread_notifications = async_to_sync(get_unread_notifications)(user)
-        async_to_sync(channel_layer.group_send)(
-            group_name,
-            {
-                "type": "unread_notifications",
-                "notifications": unread_notifications,
-            },
-        )
-    except Exception as e:
-        print(f"Error sending notification: {e}")
+    except Exception as exc:  # channel layer down: the notification is still stored
+        logger.warning("Could not push notification %s: %s", notification_id, exc)

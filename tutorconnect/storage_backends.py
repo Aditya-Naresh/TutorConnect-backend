@@ -1,20 +1,16 @@
+from django.conf import settings
 from storages.backends.azure_storage import AzureStorage
-import os
-import environ
-
-env = environ.Env(DEBUG=(bool, False))
-environ.Env.read_env()
 
 
 class CustomAzureStaticStorage(AzureStorage):
-    account_name = "tutorconnectstorage"
-    account_key = env("AZURE_KEY")
-    azure_container = os.getenv("AZURE_STATIC_CONTAINER", "static")
+    account_name = settings.AZURE_ACCOUNT_NAME
+    account_key = settings.AZURE_ACCOUNT_KEY
+    azure_container = settings.AZURE_STATIC_CONTAINER
     expiration_secs = None
 
 
 class CustomAzureMediaStorage(AzureStorage):
-    account_name = "tutorconnectstorage"
-    account_key = env("AZURE_KEY")
-    azure_container = os.getenv("AZURE_MEDIA_CONTAINER", "media")
+    account_name = settings.AZURE_ACCOUNT_NAME
+    account_key = settings.AZURE_ACCOUNT_KEY
+    azure_container = settings.AZURE_MEDIA_CONTAINER
     expiration_secs = None

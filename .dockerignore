@@ -1,2 +1,13 @@
+.git
+.github
 venv
+.venv
+**/__pycache__
+*.pyc
+.env
+tutorconnect/.env
 media
+staticfiles
+db.sqlite3
+dump.rdb
+celerybeat-schedule
