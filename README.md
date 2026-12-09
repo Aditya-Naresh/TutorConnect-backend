@@ -58,6 +58,20 @@ cp .env.example .env                   # USE_REDIS=False and SQLite by default
 .venv/bin/python manage.py runserver 8000
 ```
 
+### Running Celery
+
+Celery sends the invite, password-reset and reminder emails in the background. It needs Redis, so for development it's optional:
+
+- **Without Redis** (`USE_REDIS=False`, the default): don't start a worker. Tasks run inline inside the web process.
+- **With Redis** (`USE_REDIS=True`): start Redis, then run a worker in a second terminal next to the web server:
+
+```sh
+redis-server                                                     # or: docker run -p 6379:6379 redis:8-alpine
+.venv/bin/celery -A tutorconnect worker --loglevel=info
+```
+
+If the broker can't be reached, tasks fall back to running inline, so emails still go out. Docker Compose starts its own worker (the `celery` service). Check it with `docker compose logs -f celery`.
+
 With `USE_REDIS=False`, WebSockets use an in-memory channel layer (single process) and Celery tasks run inline. Invite and reset emails are printed to the terminal.
 
 ### Demo accounts (`seed_demo`)
